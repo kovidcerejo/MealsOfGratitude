@@ -11,12 +11,22 @@
 </div>
 <div class="{{ 'recipe-list' if admin else 'recipe-grid' }}">
     {% for recipe in recipes %}
+        {% set recipe_url = url_for('recipe', id=recipe.id) %}
         <article class="recipe-card">
-            <div class="{{ 'recipe-thumb' if admin else 'recipe-cover' }}{% if not recipe.image_url %} recipe-fallback{% endif %}">
+            {% set fallback_class = '' if recipe.image_url else ' recipe-fallback' %}
+            {% if admin %}
+                <div class="recipe-thumb{{ fallback_class }}">
+            {% else %}
+                <a class="recipe-cover{{ fallback_class }}" href="{{ recipe_url }}" aria-label="{{ recipe.recipe_name }}">
+            {% endif %}
                 <img src="{{ url_for('static', filename=recipe.image_url if recipe.image_url else 'images/MoG_logo.PNG') }}" alt="" loading="lazy" decoding="async">
-            </div>
+            {% if admin %}
+                </div>
+            {% else %}
+                </a>
+            {% endif %}
             <div class="recipe-caption">
-                <h2 class="card-title"><a href="/recipes/{{ recipe.id }}">{{ recipe.recipe_name }}</a></h2>
+                <h2 class="card-title"><a href="{{ recipe_url }}">{{ recipe.recipe_name }}</a></h2>
                 <p class="card-text">{{ recipe.volunteer_name }}</p>
             </div>
             {% if admin %}

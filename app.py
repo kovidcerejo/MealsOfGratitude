@@ -430,10 +430,10 @@ def recipe(id):
         cleaned_lines = []
         for line in text.splitlines():
             # Remove leading bullet points
-            line = re.sub(r'^\s*[-*•▪◦‣]\s+', '', line)
+            line = re.sub(r'^\s*(?:[-•●▪◦‣○■□–—]\s*|\*(?!\*)\s*)', '', line)
 
             # Remove numbered list markers
-            line = re.sub(r'^\s*\d+[.)]\s+', '', line)
+            line = re.sub(r'^\s*\d+[.)-](?!\d)\s*', '', line)
 
             # Remove Markdown bold formatting
             line = re.sub(r'\*\*(.*?)\*\*', r'\1', line)

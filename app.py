@@ -10,6 +10,7 @@ import smtplib
 from email.message import EmailMessage
 from dotenv import load_dotenv
 import re
+from zoneinfo import ZoneInfo
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
@@ -19,6 +20,7 @@ app.secret_key = os.getenv("SECRET_KEY")
 
 EMAIL = os.getenv("EMAIL")
 APP_PASSWORD = os.getenv("APP_PASSWORD")
+EASTERN_TIME = ZoneInfo("America/New_York")
 
 #create function to get new db during each request
 def get_db():
@@ -50,7 +52,7 @@ def query_db(query, args=(), one=False):
 
 def send_email(teacher_email, volunteer_email, teacher_name, meal_name, volunteer_name, dropoff_date):
     msg = EmailMessage()
-    msg["Subject"] = f"Meals of Gratitude {datetime.today().strftime('%B %Y')}"
+    msg["Subject"] = f"Meals of Gratitude {datetime.now(EASTERN_TIME).strftime('%B %Y')}"
     msg["From"] = EMAIL
     msg["To"] = teacher_email
     msg["Cc"] = volunteer_email
@@ -117,7 +119,7 @@ def volunteers():
     date = dict(dates_const)
     date["volunteer_start"] = datetime.strptime(date["volunteer_start"], "%Y-%m-%d").date()
     date["volunteer_end"] = datetime.strptime(date["volunteer_end"], "%Y-%m-%d").date()
-    today = datetime.today().date()
+    today = datetime.now(EASTERN_TIME).date()
     return render_template("volunteers.html", date=date, today=today)
 
 @app.route("/volunteers/enter-code", methods=["GET", "POST"])
@@ -136,7 +138,7 @@ def enter_volunteer_code():
 
 @app.route("/volunteers/signups/")
 def volunteer_signups():
-    beg_month = datetime.today().strftime("%Y-%m")
+    beg_month = datetime.now(EASTERN_TIME).strftime("%Y-%m")
     beg_month = beg_month + "-01"
     meals_const = query_db("""SELECT meals.id AS meal_id, recipes.name AS meal_name, date, volunteers.name 
                            AS volunteer_name, recipes.id AS recipe_id, teachers.name AS teacher_name, 
@@ -164,12 +166,12 @@ def volunteer_signups():
     date["volunteer_end"] = datetime.strptime(date["volunteer_end"], "%Y-%m-%d").date()
     date["month_year"] = datetime.strptime(date["month_year"], "%B %Y").date()
     date["teacher_end"] = datetime.strptime(date["teacher_end"], "%Y-%m-%d").date()
-    today = datetime.today().date()
+    today = datetime.now(EASTERN_TIME).date()
     return render_template("volunteer_signups.html", meals=meals, gcs=gcs, date=date, today=today)
 
 @app.route("/volunteers/signups/all-time")
 def volunteer_signups_all():
-    today = datetime.today().date()
+    today = datetime.now(EASTERN_TIME).date()
     if today.month >= 8:
         year = today.year
     else:
@@ -226,7 +228,7 @@ def edit_meal(mealid):
             date["volunteer_start"] = datetime.strptime(date["volunteer_start"], "%Y-%m-%d").date()
             date["volunteer_end"] = datetime.strptime(date["volunteer_end"], "%Y-%m-%d").date()
             date["month_year"] = datetime.strptime(date["month_year"], "%B %Y").date()
-            today = datetime.today().date()
+            today = datetime.now(EASTERN_TIME).date()
             recipes = query_db("SELECT name, id FROM recipes")
             start = query_db("SELECT dropoff_start FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_start"]
             end = query_db("SELECT dropoff_end FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_end"]
@@ -259,7 +261,7 @@ def edit_gc(gcid):
         date["volunteer_start"] = datetime.strptime(date["volunteer_start"], "%Y-%m-%d").date()
         date["volunteer_end"] = datetime.strptime(date["volunteer_end"], "%Y-%m-%d").date()
         date["month_year"] = datetime.strptime(date["month_year"], "%B %Y").date()
-        today = datetime.today().date()
+        today = datetime.now(EASTERN_TIME).date()
         start = query_db("SELECT dropoff_start FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_start"]
         end = query_db("SELECT dropoff_end FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_end"]
         return render_template("edit_gc.html", gc=gc, start=start, end=end, today=today, date=date)
@@ -278,7 +280,7 @@ def gc_signup():
         date = dict(dates_const)
         date["volunteer_start"] = datetime.strptime(date["volunteer_start"], "%Y-%m-%d").date()
         date["volunteer_end"] = datetime.strptime(date["volunteer_end"], "%Y-%m-%d").date()
-        today = datetime.today().date()
+        today = datetime.now(EASTERN_TIME).date()
         volunteers = query_db("SELECT name FROM volunteers")
         start = query_db("SELECT dropoff_start FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_start"]
         end = query_db("SELECT dropoff_end FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_end"]
@@ -301,7 +303,7 @@ def meal_signup():
         date = dict(dates_const)
         date["volunteer_start"] = datetime.strptime(date["volunteer_start"], "%Y-%m-%d").date()
         date["volunteer_end"] = datetime.strptime(date["volunteer_end"], "%Y-%m-%d").date()
-        today = datetime.today().date()
+        today = datetime.now(EASTERN_TIME).date()
         volunteers = query_db("SELECT name FROM volunteers")
         recipes = query_db("SELECT name FROM recipes ORDER BY name")
         start = query_db("SELECT dropoff_start FROM deadlines ORDER BY id DESC LIMIT 1", one=True)["dropoff_start"]
@@ -313,14 +315,14 @@ def meal_signup():
 
 @app.route("/teachers/")
 def teachers():
-    today_1 = datetime.today().date()
+    today_1 = datetime.now(EASTERN_TIME).date()
     month_year = today_1.strftime("%B %Y")
     dates_const = query_db("SELECT month_year, teacher_start, teacher_end FROM deadlines WHERE month_year = ?", (month_year,), one=True)
     dates = dict(dates_const)
     if dates["teacher_start"]:
         dates["teacher_start"] = datetime.strptime(dates["teacher_start"], "%Y-%m-%d").date()
     dates["teacher_end"] = datetime.strptime(dates["teacher_end"], "%Y-%m-%d").date()
-    today = datetime.today().date()
+    today = datetime.now(EASTERN_TIME).date()
     return render_template("teachers.html", dates=dates, today=today)
 
 @app.route("/teachers/enter-code", methods=["GET", "POST"])
@@ -353,15 +355,15 @@ def teachers_reward_signup():
                  (name, email, id))
         return redirect("/teachers/reward-signup")
     else:
-        today_1 = datetime.today().date()
+        today_1 = datetime.now(EASTERN_TIME).date()
         month_year = today_1.strftime("%B %Y")
         dates_const = query_db("SELECT month_year, teacher_start, teacher_end FROM deadlines WHERE month_year = ?", (month_year,), one=True)
         dates = dict(dates_const)
         if dates["teacher_start"]:
             dates["teacher_start"] = datetime.strptime(dates["teacher_start"], "%Y-%m-%d").date()
         dates["teacher_end"] = datetime.strptime(dates["teacher_end"], "%Y-%m-%d").date()
-        today = datetime.today().date()
-        beg_month = datetime.today().strftime("%Y-%m")
+        today = datetime.now(EASTERN_TIME).date()
+        beg_month = datetime.now(EASTERN_TIME).strftime("%Y-%m")
         start_date = beg_month + "-01"
         end_date = beg_month + f"-{str(monthrange(today.year, today.month)[1])}"
         meals_const = query_db("""SELECT meals.id AS meal_id, recipes.name AS meal_name, date, teachers.name AS teacher_name, 
@@ -489,7 +491,7 @@ def add_volunteer():
         phone = request.form.get("phone")
         if not (name and email and phone):
             return redirect("/admin/volunteers/")
-        today = datetime.today().date()
+        today = datetime.now(EASTERN_TIME).date()
         query_db("INSERT INTO volunteers (name, email, phone, date_added) VALUES (?, ?, ?, ?)", (name, email, phone, today.isoformat()))
         return redirect("/admin/volunteers/")
     else:
@@ -541,13 +543,13 @@ def set_teacher_code():
 
 @app.route("/admin/push-to-teachers", methods=["POST"])
 def push_teachers():
-    date = datetime.today().strftime("%Y-%m-%d")
+    date = datetime.now(EASTERN_TIME).strftime("%Y-%m-%d")
     query_db("UPDATE deadlines SET teacher_start = ? WHERE id = (SELECT MAX(id) FROM deadlines)", (date,))
     return redirect("/admin")
 
 @app.route("/admin/override-signups")
 def override_signup():
-    beg_month = datetime.today().strftime("%Y-%m")
+    beg_month = datetime.now(EASTERN_TIME).strftime("%Y-%m")
     beg_month = beg_month + "-01"
     meals_const = query_db("""SELECT meals.id AS meal_id, recipes.name AS meal_name, date, volunteers.name 
                         AS volunteer_name, recipes.id AS recipe_id, teachers.name AS teacher_name, teachers.email AS teacher_email
@@ -739,7 +741,7 @@ def set_volunteer_dates():
                  VALUES (?, ?, ?, ?, ?)""", (month_year, deadline, range_start, range_end, teacher_end))
         return redirect("/admin/deadlines/")
     else:
-        today = datetime.today()
+        today = datetime.now(EASTERN_TIME)
         year = today.year
         month = today.month
         if month == 12:
@@ -801,7 +803,7 @@ def admin_rankings():
 
 @app.route("/admin/send-emails")
 def admin_send_emails():
-    today = datetime.today().date()
+    today = datetime.now(EASTERN_TIME).date()
     month_year = today.strftime("%B %Y")
     deadlines = query_db("SELECT dropoff_start, dropoff_end FROM deadlines WHERE month_year = ?", (month_year,), one=True)
     meals = query_db("""SELECT date AS dropoff_date, recipes.name AS meal_name, volunteers.name AS volunteer_name, 

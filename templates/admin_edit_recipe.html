@@ -6,29 +6,174 @@
 
 {% block body %}
     {{ page_header('Edit recipe', '', '/admin/recipes', 'Manage recipes') }}
+
     {% if recipe.image_url %}
         <img src="{{ url_for('static', filename=recipe.image_url) }}" class="small-image mb-2" alt="Current recipe photo">
     {% endif %}
+
     <form action="/admin/edit-recipe-{{ recipe.id }}" method="POST" class="form-panel" id="upload-recipe" enctype="multipart/form-data">
         <div class="mb-3">
             <label for="recipe_name" class="form-label">Recipe Name</label>
             <input type="text" autocomplete="off" id="recipe_name" name="recipe_name" value="{{ recipe.name }}" class="form-control" required>
         </div>
+
         <div class="mb-3">
             <label for="ingredients" class="form-label">Ingredients</label>
             <textarea id="ingredients" class="form-control" name="ingredients" required rows="8">{{ recipe.ingredients }}</textarea>
         </div>
+
         <div class="mb-3">
             <label for="instructions" class="form-label">Instructions</label>
             <textarea id="instructions" class="form-control" name="instructions" required rows="8">{{ recipe.instructions }}</textarea>
         </div>
+
         <div class="mb-3">
             <label for="image-upload" class="form-label">Change image</label>
-            <input type="file" id="image-upload" class="form-control" name="image" accept="image/*">
+
+            <input type="file" id="image-upload" class="form-control"
+                   name="image"
+                   accept=".jpg,.jpeg,.png,.mpo,image/jpeg,image/png,image/mpo"
+                   aria-describedby="image-help image-error">
+
+            <div id="image-help" class="form-text">
+                Accepted formats: JPEG and PNG. Maximum size: 20 MB.
+                Leave empty to keep the current image.
+            </div>
+
+            <div id="image-error" class="invalid-feedback" role="alert"></div>
         </div>
+
         <div class="button-row">
-            <button type="submit" name="action" value="edit" class="btn btn-primary">Update Recipe</button>
-            <button type="submit" name="action" value="delete" class="btn btn-danger">Delete Recipe</button>
+            <button type="submit" name="action" value="edit" class="btn btn-primary" id="update-recipe">
+                Update Recipe
+            </button>
+
+            <button type="submit" name="action" value="delete" class="btn btn-danger" id="delete-recipe">
+                Delete Recipe
+            </button>
         </div>
     </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('upload-recipe');
+        const imageInput = document.getElementById('image-upload');
+        const imageError = document.getElementById('image-error');
+        const updateButton = document.getElementById('update-recipe');
+        const deleteButton = document.getElementById('delete-recipe');
+
+        const MAX_FILE_SIZE = 20 * 1024 * 1024;
+        const MAX_PIXELS = 20_000_000;
+
+        let validatingImage = false;
+        let validationId = 0;
+
+        function showImageError(message) {
+            imageInput.value = '';
+            imageInput.classList.add('is-invalid');
+            imageError.textContent = message;
+        }
+
+        imageInput.addEventListener('change', async function () {
+            const currentId = ++validationId;
+
+            imageInput.classList.remove('is-invalid');
+            imageError.textContent = '';
+
+            const file = imageInput.files[0];
+
+            if (!file) {
+                validatingImage = false;
+                updateButton.disabled = false;
+                deleteButton.disabled = false;
+                return;
+            }
+
+            validatingImage = true;
+            updateButton.disabled = true;
+            deleteButton.disabled = true;
+
+            try {
+                // Check file size
+                if (file.size >= MAX_FILE_SIZE) {
+                    showImageError('Image must be smaller than 20 MB.');
+                    return;
+                }
+
+                // Check actual file contents
+                const bytes = new Uint8Array(
+                    await file.slice(0, 8).arrayBuffer()
+                );
+
+                if (currentId !== validationId) return;
+
+                // JPEG signature (also includes MPO)
+                const isJPEG =
+                    bytes[0] === 0xFF &&
+                    bytes[1] === 0xD8 &&
+                    bytes[2] === 0xFF;
+
+                // PNG signature
+                const isPNG =
+                    bytes[0] === 0x89 &&
+                    bytes[1] === 0x50 &&
+                    bytes[2] === 0x4E &&
+                    bytes[3] === 0x47 &&
+                    bytes[4] === 0x0D &&
+                    bytes[5] === 0x0A &&
+                    bytes[6] === 0x1A &&
+                    bytes[7] === 0x0A;
+
+                if (!isJPEG && !isPNG) {
+                    showImageError(
+                        'Unsupported image format. Please select a JPEG or PNG image.'
+                    );
+                    return;
+                }
+
+                // Check image resolution
+                const bitmap = await createImageBitmap(file);
+                const pixels = bitmap.width * bitmap.height;
+                bitmap.close();
+
+                if (currentId !== validationId) return;
+
+                if (pixels > MAX_PIXELS) {
+                    showImageError(
+                        'Image resolution exceeds 20 megapixels. Please resize your image.'
+                    );
+                    return;
+                }
+
+            } catch (error) {
+                if (currentId === validationId) {
+                    showImageError(
+                        'Unable to read this image. Please select another.'
+                    );
+                }
+            } finally {
+                if (currentId === validationId) {
+                    validatingImage = false;
+                    updateButton.disabled = false;
+                    deleteButton.disabled = false;
+                }
+            }
+        });
+
+        // Form submission validation
+        form.addEventListener('submit', function (e) {
+            if (validatingImage) {
+                e.preventDefault();
+                return;
+            }
+
+            // Do not upload an unnecessary image when deleting
+            if (e.submitter && e.submitter.value === 'delete') {
+                imageInput.value = '';
+            }
+        });
+    });
+</script>
 {% endblock %}

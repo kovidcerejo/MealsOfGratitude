@@ -1,9 +1,7 @@
 from flask import Flask, redirect, render_template, request, session, g, jsonify
 import sqlite3
-from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash
 import os
-import time
 from datetime import date, datetime, timedelta
 from calendar import monthrange
 import smtplib
@@ -11,6 +9,8 @@ from email.message import EmailMessage
 from dotenv import load_dotenv
 import re
 from zoneinfo import ZoneInfo
+from PIL import Image, ImageOps
+from uuid import uuid4
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
@@ -95,6 +95,43 @@ def send_email(teacher_email, volunteer_email, teacher_name, meal_name, voluntee
     with smtplib.SMTP_SSL('smtp.gmail.com', 465) as smtp:
         smtp.login(EMAIL, APP_PASSWORD)
         smtp.send_message(msg, to_addrs=recipients)
+
+def save_recipe_image(image):
+    filename = f"{uuid4().hex}.jpg"
+    save_path = os.path.join(
+        BASE_DIR, "static", "images", "recipes", filename
+    )
+
+    with Image.open(image.stream, formats=["JPEG", "PNG"]) as source:
+        # Reject unsupported formats before decoding
+        if source.format not in ("JPEG", "PNG", "MPO"):
+            raise ValueError(f"Unsupported image format: {source.format}")
+
+        # Limit memory usage on the Raspberry Pi
+        if source.width * source.height > 20_000_000:
+            raise ValueError("Image resolution is too large.")
+
+        # Reduce JPEG decoding memory when possible
+        source.draft("RGB", (800, 800))
+
+        # Correct orientation and resize
+        img = ImageOps.exif_transpose(source)
+        img.thumbnail((800, 800), Image.Resampling.LANCZOS)
+
+        # Convert transparent images to a white background
+        img = img.convert("RGBA")
+        background = Image.new("RGB", img.size, "white")
+        background.paste(img, mask=img.getchannel("A"))
+
+        # Save compressed JPEG
+        background.save(save_path, format="JPEG",
+                        quality=80, optimize=True)
+
+    return f"images/recipes/{filename}"
+
+@app.errorhandler(413)
+def file_too_large(e):
+    return "Your file is too large. Please upload an image smaller than 20 MB.", 413
 
 @app.before_request
 def login_required():
@@ -410,12 +447,12 @@ def upload_recipe():
             return redirect("/recipes")
         creator_id = query_db("SELECT id FROM volunteers WHERE name = ?", (creator,), one=True)["id"]
         image = request.files.get("image")
-        if image and image.filename != "":
-            filename = secure_filename(image.filename)
-            filename = f"{int(time.time())}_{filename}"
-            save_path = os.path.join(BASE_DIR, "static", "images", "recipes", filename)
-            image.save(save_path)
-            image_url = f"images/recipes/{filename}"
+        if image and image.filename:
+            try:
+                image_url = save_recipe_image(image)
+            except (ValueError, OSError, Image.DecompressionBombError) as e:
+                app.logger.warning("Recipe image upload failed: %s", e)
+                return "Invalid image. Please upload a valid JPEG or PNG image.", 400
         else:
             image_url = None
         query_db("""INSERT INTO recipes (name, ingredients, instructions, creator_id, image_url)
@@ -690,18 +727,26 @@ def admin_edit_recipe(recipeid):
                     (recipe_name, ingredients, instructions, recipeid))
             image = request.files.get("image")
             if image and image.filename:
-                filename = secure_filename(image.filename)
-                filename = f"{int(time.time())}_{filename}"
-                save_path = os.path.join(BASE_DIR, "static", "images", "recipes", filename)
-                image.save(save_path)
-                old_url = query_db("SELECT image_url FROM recipes WHERE id = ?", (recipeid,), one=True)["image_url"]
+                try:
+                    image_url = save_recipe_image(image)
+                except (ValueError, OSError, Image.DecompressionBombError) as e:
+                    app.logger.warning("Recipe image upload failed: %s", e)
+                    return "Invalid image. Please upload a valid JPEG or PNG image.", 400
+
+                old_url = query_db(
+                    "SELECT image_url FROM recipes WHERE id = ?",
+                    (recipeid,), one=True
+                )["image_url"]
+
+                query_db(
+                    "UPDATE recipes SET image_url = ? WHERE id = ?",
+                    (image_url, recipeid)
+                )
+
                 if old_url:
-                    old_path = os.path.join("static", old_url)
+                    old_path = os.path.join(BASE_DIR, "static", old_url)
                     if os.path.exists(old_path):
                         os.remove(old_path)
-                image_url = f"images/recipes/{filename}"
-                query_db("UPDATE recipes SET image_url = ? WHERE id = ?", 
-                        (image_url, recipeid))
         else:
             old_url = query_db("SELECT image_url FROM recipes WHERE id = ?", (recipeid,), one=True)["image_url"]
             if old_url:

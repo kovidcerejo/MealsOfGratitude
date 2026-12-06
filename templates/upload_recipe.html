@@ -6,64 +6,189 @@
 
 {% block body %}
     {{ page_header('Share a recipe', 'Share a dish that other volunteers can make for a staff member.', '/recipes/', 'Community cookbook') }}
+
     <form action="/recipes/upload" method="POST" class="form-panel" id="upload-recipe" enctype="multipart/form-data">
         <div class="mb-3">
             <label for="typeahead-name" class="form-label">Volunteer Name</label>
             <input type="text" name="creator_name" id="typeahead-name" required autocomplete="off" class="form-control">
         </div>
+
         <div class="mb-3">
             <label for="recipe_name" class="form-label">Recipe Name</label>
             <input type="text" autocomplete="off" id="recipe_name" name="recipe_name" class="form-control" placeholder="Recipe Name" required>
         </div>
+
         <div class="mb-3">
             <label for="ingredients" class="form-label">Ingredients</label>
             <textarea id="ingredients" class="form-control" name="ingredients" placeholder="List ingredients" required rows="8"></textarea>
         </div>
+
         <div class="mb-3">
             <label for="instructions" class="form-label">Instructions</label>
             <textarea id="instructions" class="form-control" name="instructions" placeholder="Instructions" required rows="8"></textarea>
         </div>
+
         <div class="mb-3">
             <label for="image-upload" class="form-label">Recipe image (optional)</label>
-            <input type="file" id="image-upload" class="form-control" name="image" accept="image/*">
+
+            <input type="file" id="image-upload" class="form-control"
+                   name="image"
+                   accept=".jpg,.jpeg,.png,.mpo,image/jpeg,image/png,image/mpo"
+                   aria-describedby="image-help image-error">
+
+            <div id="image-help" class="form-text">
+                Accepted formats: JPEG and PNG. Maximum size: 20 MB.
+            </div>
+
+            <div id="image-error" class="invalid-feedback" role="alert"></div>
         </div>
-        <button type="submit" class="btn btn-primary">Share recipe</button>
+
+        <button type="submit" class="btn btn-primary" id="submit-recipe">
+            Share recipe
+        </button>
     </form>
 {% endblock %}
+
 {% block scripts %}
 <script>
-  $(document).ready(function () {
-    const volunteers = {{ volunteers | map(attribute='creator_name') | list | tojson | safe }};
+    $(document).ready(function () {
+        const volunteers = {{ volunteers | map(attribute='creator_name') | list | tojson | safe }};
 
-    $('#typeahead-name').typeahead({
-      hint: true,
-      highlight: true,
-      minLength: 1
-    }, {
-      name: 'volunteers',
-      source: function (query, syncResults) {
-        const matches = [];
-        const regex = new RegExp(query, 'i');
+        // Volunteer name autocomplete
+        $('#typeahead-name').typeahead({
+            hint: true,
+            highlight: true,
+            minLength: 1
+        }, {
+            name: 'volunteers',
+            source: function (query, syncResults) {
+                const matches = volunteers.filter(volunteer =>
+                    volunteer.toLowerCase().includes(query.toLowerCase())
+                );
 
-        volunteers.forEach(volunteer => {
-          if (regex.test(volunteer)) {
-            matches.push(volunteer);
-          }
+                syncResults(matches);
+            }
         });
 
-        syncResults(matches);
-      }
-    });
+        // Image validation
+        const imageInput = document.getElementById('image-upload');
+        const imageError = document.getElementById('image-error');
+        const submitButton = document.getElementById('submit-recipe');
 
-    $('#upload-recipe').on('submit', function(e) {
-      const val = $('#typeahead-name').val().trim();
-      if (!volunteers.includes(val)) {
-        e.preventDefault();
-        alert('Please select a valid volunteer name from the list.');
-        $('#typeahead-name').focus();
-      }
+        const MAX_FILE_SIZE = 20 * 1024 * 1024;
+        const MAX_PIXELS = 20_000_000;
+
+        let validatingImage = false;
+        let validationId = 0;
+
+        function showImageError(message) {
+            imageInput.value = '';
+            imageInput.classList.add('is-invalid');
+            imageError.textContent = message;
+        }
+
+        imageInput.addEventListener('change', async function () {
+            const currentId = ++validationId;
+
+            imageInput.classList.remove('is-invalid');
+            imageError.textContent = '';
+
+            const file = imageInput.files[0];
+
+            if (!file) {
+                validatingImage = false;
+                submitButton.disabled = false;
+                return;
+            }
+
+            validatingImage = true;
+            submitButton.disabled = true;
+
+            try {
+                // Check file size
+                if (file.size >= MAX_FILE_SIZE) {
+                    showImageError('Image must be smaller than 20 MB.');
+                    return;
+                }
+
+                // Check actual file contents
+                const bytes = new Uint8Array(
+                    await file.slice(0, 8).arrayBuffer()
+                );
+
+                if (currentId !== validationId) return;
+
+                // JPEG signature (also includes MPO)
+                const isJPEG =
+                    bytes[0] === 0xFF &&
+                    bytes[1] === 0xD8 &&
+                    bytes[2] === 0xFF;
+
+                // PNG signature
+                const isPNG =
+                    bytes[0] === 0x89 &&
+                    bytes[1] === 0x50 &&
+                    bytes[2] === 0x4E &&
+                    bytes[3] === 0x47 &&
+                    bytes[4] === 0x0D &&
+                    bytes[5] === 0x0A &&
+                    bytes[6] === 0x1A &&
+                    bytes[7] === 0x0A;
+
+                if (!isJPEG && !isPNG) {
+                    showImageError(
+                        'Unsupported image format. Please select a JPEG or PNG image.'
+                    );
+                    return;
+                }
+
+                // Check image resolution
+                const bitmap = await createImageBitmap(file);
+                const pixels = bitmap.width * bitmap.height;
+                bitmap.close();
+
+                if (currentId !== validationId) return;
+
+                if (pixels > MAX_PIXELS) {
+                    showImageError(
+                        'Image resolution exceeds 20 megapixels. Please resize your image.'
+                    );
+                    return;
+                }
+
+            } catch (error) {
+                if (currentId === validationId) {
+                    showImageError(
+                        'Unable to read this image. Please select another.'
+                    );
+                }
+            } finally {
+                if (currentId === validationId) {
+                    validatingImage = false;
+                    submitButton.disabled = false;
+                }
+            }
+        });
+
+        // Form submission validation
+        $('#upload-recipe').on('submit', function (e) {
+            if (validatingImage) {
+                e.preventDefault();
+                return;
+            }
+
+            const val = $('#typeahead-name').val().trim();
+
+            if (!volunteers.includes(val)) {
+                e.preventDefault();
+                alert('Please select a valid volunteer name from the list.');
+                $('#typeahead-name').focus();
+                return;
+            }
+
+            // Invalid images have already been removed.
+            // Since the image is optional, the user can submit without one.
+        });
     });
-  });
 </script>
-
 {% endblock %}

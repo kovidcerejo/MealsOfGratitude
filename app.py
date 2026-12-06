@@ -625,13 +625,17 @@ def admin_edit_meal(mealid):
         elif action == "edit":
             date = request.form.get("date")
             recipe_id = request.form.get("recipe_id")
-            teacher_name = request.form.get("teacher_name")
-            teacher_email = request.form.get("teacher_email")
+            teacher_name = request.form.get("teacher_name", "").strip()
+            teacher_email = request.form.get("teacher_email", "").strip()
+            teacher_id = None
             if teacher_name and teacher_email:
                 query_db("INSERT OR IGNORE INTO teachers (name, email) VALUES (?, ?)", (teacher_name, teacher_email))
                 teacher_id = query_db("SELECT id FROM teachers WHERE name = ? AND email = ?", (teacher_name, teacher_email), one=True)["id"]
-                query_db("UPDATE meals SET teacher_id = ? WHERE id = ?", (teacher_id, id))
-            query_db("UPDATE meals SET date = ?, recipe_id = ? WHERE id = ?", (date, recipe_id, id))
+            if bool(teacher_name) == bool(teacher_email):
+                query_db("UPDATE meals SET date = ?, recipe_id = ?, teacher_id = ? WHERE id = ?",
+                         (date, recipe_id, teacher_id, id))
+            else:
+                query_db("UPDATE meals SET date = ?, recipe_id = ? WHERE id = ?", (date, recipe_id, id))
         return redirect("/admin/override-signups")
     else:
         meal_const = query_db("""SELECT meals.id AS meal_id, meals.date AS date, 
@@ -659,13 +663,17 @@ def admin_edit_gc(gcid):
         elif action == "edit":
             date = request.form.get("date")
             gc_name = request.form.get("gc_name")
-            teacher_name = request.form.get("teacher_name")
-            teacher_email = request.form.get("teacher_email")
+            teacher_name = request.form.get("teacher_name", "").strip()
+            teacher_email = request.form.get("teacher_email", "").strip()
+            teacher_id = None
             if teacher_name and teacher_email:
                 query_db("INSERT OR IGNORE INTO teachers (name, email) VALUES (?, ?)", (teacher_name, teacher_email))
                 teacher_id = query_db("SELECT id FROM teachers WHERE name = ? AND email = ?", (teacher_name, teacher_email), one=True)["id"]
-                query_db("UPDATE gift_cards SET teacher_id = ? WHERE id = ?", (teacher_id, id))
-            query_db("UPDATE gift_cards SET name = ?, date = ? WHERE id = ?", (gc_name, date, id))
+            if bool(teacher_name) == bool(teacher_email):
+                query_db("UPDATE gift_cards SET name = ?, date = ?, teacher_id = ? WHERE id = ?",
+                         (gc_name, date, teacher_id, id))
+            else:
+                query_db("UPDATE gift_cards SET name = ?, date = ? WHERE id = ?", (gc_name, date, id))
         return redirect("/admin/override-signups")
     else:
         gc_const = query_db("""SELECT gift_cards.id AS gc_id, gift_cards.name AS gc_name, gift_cards.date AS date, 

@@ -41,5 +41,12 @@ rclone copy "$WORK_DIR/$ARCHIVE" "$REMOTE" \
     --low-level-retries 20 \
     --stats 10s
 
+echo "Removing backups older than 7 days..."
+rclone delete "$REMOTE" \
+    --min-age 7d \
+    --include "meals-backup-*.tar.gz" \
+    --retries 5 \
+    --low-level-retries 20
+
 echo "Backup completed successfully."
 echo "File: $ARCHIVE"

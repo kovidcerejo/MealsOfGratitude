@@ -11,8 +11,14 @@
             <h2 id="meals-heading">Meals</h2>
             <div class="reward-grid">
                 {% for meal in meals %}
+                    {% set recipe_url = url_for('recipe', id=meal.recipe_id) %}
                     <article class="reward-card">
-                        <h3><a href="/recipes/{{ meal.recipe_id }}">{{ meal.meal_name }}</a></h3>
+                        <a class="reward-meal-photo{{ ' recipe-fallback' if not meal.image_url }}" href="{{ recipe_url }}"
+                           aria-label="{{ meal.meal_name }}">
+                            <img src="{{ url_for('static', filename=meal.image_url or 'images/MoG_logo.PNG') }}"
+                                 alt="" loading="lazy" decoding="async">
+                        </a>
+                        <h3><a href="{{ recipe_url }}">{{ meal.meal_name }}</a></h3>
                         <p class="reward-date">Drop-off {{ meal.date.strftime("%b") }} {{ meal.date.day }}</p>
                         {% if today <= dates.teacher_end %}
                             {% if meal.teacher_name is none %}

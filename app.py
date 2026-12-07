@@ -410,9 +410,11 @@ def teachers_reward_signup():
         beg_month = datetime.now(EASTERN_TIME).strftime("%Y-%m")
         start_date = beg_month + "-01"
         end_date = beg_month + f"-{str(monthrange(today.year, today.month)[1])}"
-        meals_const = query_db("""SELECT meals.id AS meal_id, recipes.name AS meal_name, date, teachers.name AS teacher_name, 
-                               recipes.id AS recipe_id FROM meals JOIN recipes ON meals.recipe_id = recipes.id LEFT JOIN 
-                               teachers ON meals.teacher_id = teachers.id WHERE date >= ? AND date <= ? ORDER BY meal_name""",
+        meals_const = query_db("""SELECT meals.id AS meal_id, recipes.name AS meal_name, date, teachers.name AS teacher_name,
+                               recipes.id AS recipe_id, recipes.image_url
+                               FROM meals JOIN recipes ON meals.recipe_id = recipes.id
+                               LEFT JOIN teachers ON meals.teacher_id = teachers.id
+                               WHERE date >= ? AND date <= ? ORDER BY meal_name""",
                                 (start_date, end_date))
         meals = []
         for row in meals_const:

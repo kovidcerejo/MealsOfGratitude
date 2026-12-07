@@ -69,12 +69,15 @@ def send_email(teacher_email, volunteer_email, teacher_name, meal_name, voluntee
     msg["Cc"] = volunteer_email
     date = datetime.strptime(dropoff_date, "%Y-%m-%d")
     formatted_date = date.strftime("%A, %B ") + str(date.day)
+    reward_type = "gift card" if meal_name is None else "meal"
+    reward_text = "your gift card" if meal_name is None else f"your meal, {meal_name},"
+    reward_html = "your gift card" if meal_name is None else f"your meal, <b>{meal_name}</b>,"
     email_body_text = (
         f"Dear {teacher_name},\n\nThis email comes from the Meals of Gratitude program letting you "
-        f"know that your meal, {meal_name}, will be delivered on the afternoon of {formatted_date} "
-        f"by {volunteer_name} at the front office.\n\nPlease note that the parent volunteer has selected "
+        f"know that {reward_text} will be delivered on the afternoon of {formatted_date} "
+        f"by {volunteer_name} at the front office.\n\nPlease note that the volunteer has selected "
         f"this date and it may not be changed. Please let the volunteer (copied on this email) "
-        f"know if you will be out of school on this date.\n\nIf you like the meal or would like to "
+        f"know if you will be out of school on this date.\n\nIf you like the {reward_type} or would like to "
         f"provide feedback to make this program better, our volunteers would love to hear from you!\n\n"
         f"Sincerely,\n\nKovid Cerejo\n\nMeals of Gratitude Coordinator"
     )
@@ -82,9 +85,9 @@ def send_email(teacher_email, volunteer_email, teacher_name, meal_name, voluntee
     <html>
         <body>
             <p>Dear {teacher_name},</p>
-            <p>This email comes from the Meals of Gratitude program letting you know that your meal, <b>{meal_name}</b>, will be delivered on the afternoon of <b>{formatted_date}</b> by <b>{volunteer_name}</b> at the front office.</p>
-            <p>Please note that the parent volunteer has selected this date and it may not be changed. Please let the volunteer (copied on this email) know if you will be out of school on this date.</p>
-            <p>If you like the meal or would like to provide feedback to make this program better, our volunteers would love to hear from you!</p>
+            <p>This email comes from the Meals of Gratitude program letting you know that {reward_html} will be delivered on the afternoon of <b>{formatted_date}</b> by <b>{volunteer_name}</b> at the front office.</p>
+            <p>Please note that the volunteer has selected this date and it may not be changed. Please let the volunteer (copied on this email) know if you will be out of school on this date.</p>
+            <p>If you like the {reward_type} or would like to provide feedback to make this program better, our volunteers would love to hear from you!</p>
             <p>Sincerely,<br>
             Kovid Cerejo<br>
             Meals of Gratitude Coordinator</p>
@@ -872,13 +875,23 @@ def admin_send_emails():
     today = datetime.now(EASTERN_TIME).date()
     month_year = today.strftime("%B %Y")
     deadlines = query_db("SELECT dropoff_start, dropoff_end FROM deadlines WHERE month_year = ?", (month_year,), one=True)
-    meals = query_db("""SELECT date AS dropoff_date, recipes.name AS meal_name, volunteers.name AS volunteer_name, 
-                     volunteers.email AS volunteer_email, teachers.name AS teacher_name, teachers.email 
-                     AS teacher_email FROM meals JOIN recipes ON recipes.id = meals.recipe_id 
-                     JOIN volunteers ON volunteers.id = meals.volunteer_id JOIN teachers ON 
-                     teachers.id = meals.teacher_id WHERE date >= ? AND date <= ?""", (deadlines["dropoff_start"], deadlines["dropoff_end"]))
-    for meal in meals:
-        send_email(teacher_email=meal["teacher_email"], volunteer_email=meal["volunteer_email"], 
-               teacher_name=meal["teacher_name"], volunteer_name=meal["volunteer_name"], meal_name=meal["meal_name"], 
-               dropoff_date=meal["dropoff_date"])
+    dropoff_start, dropoff_end = deadlines["dropoff_start"], deadlines["dropoff_end"]
+    rewards = query_db("""
+        SELECT meals.date AS dropoff_date, recipes.name AS meal_name,
+               volunteers.name AS volunteer_name, volunteers.email AS volunteer_email,
+               teachers.name AS teacher_name, teachers.email AS teacher_email
+        FROM meals
+        JOIN recipes ON recipes.id = meals.recipe_id
+        JOIN volunteers ON volunteers.id = meals.volunteer_id
+        JOIN teachers ON teachers.id = meals.teacher_id
+        WHERE meals.date BETWEEN ? AND ?
+        UNION ALL
+        SELECT gift_cards.date, NULL, volunteers.name, volunteers.email, teachers.name, teachers.email
+        FROM gift_cards
+        JOIN volunteers ON volunteers.id = gift_cards.volunteer_id
+        JOIN teachers ON teachers.id = gift_cards.teacher_id
+        WHERE gift_cards.date BETWEEN ? AND ? AND NOT gift_cards.hidden
+    """, (dropoff_start, dropoff_end, dropoff_start, dropoff_end))
+    for reward in rewards:
+        send_email(**dict(reward))
     return redirect("/admin")

@@ -1,2 +1,32 @@
 # Meals of Gratitude
-This website is meant to help Northview High School's Meals of Gratitude program. The program allows parent volunteers to cook meals or send gift cards to teachers at my school in order to show their appreciation. This website streamlines the process for the volunteers, teachers, and also the coordinator. The website consolidates the processes of volunteers sharing recipes and signing up to give meals or gift cards, teachers selecting meals/gift cards to receive, and the coordinator scheduling all of the dropoffs and sending reminder emails to both teachers and volunteers. In addition, the website has extra features on top of those to simplify the process and make it easier.
+
+A full-stack web application designed to streamline the organization of Meals of Gratitude, a community service initiative at Northview High School that connects volunteers with teachers through meal and gift card donations.
+
+**Live Website:** [mealsofgratitude.com](https://mealsofgratitude.com)
+
+## Overview
+
+Meals of Gratitude provides a centralized platform for coordinating meal donations, managing volunteer participation, collecting recipes, and simplifying program administration.
+
+The application replaces manual coordination with an integrated, accessible system for volunteers, teachers, and administrators.
+
+## Features
+
+### Volunteers
+- Volunteer registration and meal sign-ups
+- Recipe submissions with image uploads
+- Gift card donation coordination
+- Automated email confirmations
+
+### Teachers
+- Teacher registration
+- Meal selection and sign-ups
+- Access to available meal information
+
+### Administrators
+- Centralized administration dashboard
+- Volunteer and teacher management
+- Meal and donation tracking
+- Configurable registration deadlines
+- Participation rankings
+- Recipe management

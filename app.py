@@ -4,6 +4,7 @@ from werkzeug.security import check_password_hash
 import os
 from datetime import date, datetime, timedelta
 from calendar import monthrange
+from hashlib import sha256
 import smtplib
 from email.message import EmailMessage
 from dotenv import load_dotenv
@@ -17,6 +18,9 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY")
+
+with app.open_resource("static/styles.css") as stylesheet:
+    app.jinja_env.globals["stylesheet_version"] = sha256(stylesheet.read()).hexdigest()[:12]
 
 app.config.update(
     SESSION_COOKIE_SECURE=True,
